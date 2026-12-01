@@ -32,6 +32,7 @@ enum Snapshot {
             try? await Task.sleep(for: .seconds(9))
             writeStatus(app)
             renderMenuBar(app)
+            renderBoardStrip(app)
             render(app)
             renderCharacters(app)
             NSApp.terminate(nil)
@@ -70,6 +71,44 @@ enum Snapshot {
             }
             save(AnyView(OnboardingView(settings: s) { _ in }), "onboarding", suffix, scheme)
         }
+    }
+
+    /// One long LED board with a message on it (DENKO_SNAPSHOT_BOARD_TEXT), padded by
+    /// `viewport` on both sides so a window sliding across it plays the scroll. Writes
+    /// board-strip.png and board-strip.txt (pixels per dot column, viewport width in pixels).
+    private static func renderBoardStrip(_ app: AppDelegate) {
+        if let only, !only.contains("board-strip") { return }
+        let s = app.settings
+        LEDRenderer.configure(height: 22)
+        LEDRenderer.apply(dotSize: s.dotSize, square: s.dotShape == .square, unlit: s.unlitDots,
+                          base: s.boardBaseColor, weight: s.boardWeight)
+        let text = ProcessInfo.processInfo.environment["DENKO_SNAPSHOT_BOARD_TEXT"]
+            ?? "◆ 天気 ◆ 東京 18° 晴れ　◆ 運行情報 ◆ 山手線 平常運転　◆ CLAUDE CODE ◆ 応答が完了しました"
+        let scale: CGFloat = 8
+        let viewport = (200 / LEDRenderer.pitch).rounded() * LEDRenderer.pitch
+        let strip = LEDRenderer.strip(for: text, accent: s.boardNSColor, scale: scale)
+        let width = (((strip.width + viewport * 2) / LEDRenderer.pitch).rounded(.up)) * LEDRenderer.pitch
+        let board = LEDRenderer.board(width: width, accent: s.boardNSColor, scale: scale)
+        let size = NSSize(width: width, height: LEDRenderer.boardHeight)
+        let out = NSImage(size: size)
+        out.lockFocus()
+        board.draw(in: NSRect(origin: .zero, size: size))
+        if let cg = strip.image {
+            NSGraphicsContext.current?.cgContext.draw(cg, in: CGRect(x: viewport, y: 0, width: strip.width, height: size.height))
+        }
+        out.unlockFocus()
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSGraphicsContext.current?.imageInterpolation = .none
+        out.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("board-strip.png"))
+        try? "\(LEDRenderer.pitch * scale) \(viewport * scale)".write(to: folder.appendingPathComponent("board-strip.txt"),
+                                                                     atomically: true, encoding: .utf8)
     }
 
     /// Every character's animation frames as LED dots, one row per character.
