@@ -156,6 +156,7 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
                 let key = self.settings.menuBarConfigKey
                 guard key != self.lastMenuBarConfigKey else { return }
                 self.lastMenuBarConfigKey = key
+                self.resetFit()
                 self.updateSampling()
                 self.rebuild(force: false)
                 self.updateAnimation()
@@ -194,6 +195,14 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
         }
 
         let nc = NotificationCenter.default
+        nc.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.resetFit()
+                self.rebuild(force: true)
+            }
+            .store(in: &bag)
         nc.publisher(for: .NSProcessInfoPowerStateDidChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateAnimation() }
@@ -225,6 +234,10 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
     // MARK: - Rendering
 
     private func currentContent() -> IconContent {
+        trimmed(fullContent(), level: trimLevel)
+    }
+
+    private func fullContent() -> IconContent {
         IconContent(showCharacter: settings.showCharacter,
                     cpu: settings.showCPUGauge
                         ? Gauge(percent: quantized(monitor.cpu), app: topApp(.cpu)) : nil,
@@ -244,6 +257,100 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
                     character: settings.character)
     }
 
+    // MARK: - Fitting in the menu bar
+
+    /// How many pieces are left out because the menu bar has no room for the whole item.
+    /// When an item doesn't fit, macOS hides it completely, so dropping the least useful
+    /// pieces keeps the rest visible.
+    private var trimLevel = 0
+    private var fitCheck: Timer?
+    private var widenRetry: Timer?
+    /// Doubles after each failed retry, so a full menu bar isn't blinked every few minutes.
+    private var widenDelay: TimeInterval = 300
+    private var retriedWidening = false
+
+    /// Leaves out `level` pieces: network first, then the character, memory, CPU, and extra AI rings.
+    /// The last remaining piece is always kept.
+    private func trimmed(_ full: IconContent, level: Int) -> IconContent {
+        var c = full
+        var left = level
+        func drop(_ apply: (inout IconContent) -> Bool) {
+            guard left > 0 else { return }
+            var next = c
+            guard apply(&next), !next.isEmpty || next.showCharacter else { return }
+            c = next
+            left -= 1
+        }
+        drop { if $0.network == nil { return false }; $0.network = nil; return true }
+        drop { if !$0.showCharacter || ($0.cpu == nil && $0.memory == nil && $0.ai.isEmpty) { return false }
+               $0.showCharacter = false; return true }
+        drop { if $0.memory == nil || $0.pieceCount <= 1 { return false }; $0.memory = nil; return true }
+        drop { if $0.cpu == nil || $0.pieceCount <= 1 { return false }; $0.cpu = nil; return true }
+        while left > 0 && c.ai.count > 1 { c.ai.removeLast(); left -= 1 }
+        return c
+    }
+
+    /// Pieces that can still be dropped from the full content.
+    private func trimmable(_ full: IconContent) -> Int {
+        var n = 0
+        while n < 8 && trimmed(full, level: n + 1) != trimmed(full, level: n) { n += 1 }
+        return n
+    }
+
+    /// A hidden item isn't laid out, so its window keeps a stale origin and runs past the
+    /// screen's right edge (or sits under the notch). Checked shortly after each size change.
+    private func scheduleFitCheck() {
+        fitCheck?.invalidate()
+        let t = Timer(timeInterval: 0.8, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkFit() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        fitCheck = t
+    }
+
+    private var itemOverflows: Bool {
+        guard let window = item.button?.window, let screen = window.screen else { return false }
+        let f = window.frame, bounds = screen.frame
+        if f.maxX > bounds.maxX + 1 || f.minX < bounds.minX - 1 { return true }
+        if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea,
+           f.minX < r.minX - 1, f.maxX > l.maxX + 1 { return true }      // under the notch
+        return false
+    }
+
+    private func checkFit() {
+        guard !screensAsleep, !noticeOnItem else { return }
+        defer { retriedWidening = false }
+        if itemOverflows {
+            guard trimLevel < trimmable(fullContent()) else { return }
+            if retriedWidening { widenDelay = min(widenDelay * 2, 3600) }
+            trimLevel += 1
+            widenRetry?.invalidate()
+            widenRetry = nil
+            rebuild(force: true)
+        } else if trimLevel > 0 && widenRetry == nil {
+            // Room may have freed up (another app quit); try one piece more every few minutes.
+            let t = Timer(timeInterval: widenDelay, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.widenRetry = nil
+                    self.retriedWidening = true
+                    self.trimLevel -= 1
+                    self.rebuild(force: true)
+                }
+            }
+            RunLoop.main.add(t, forMode: .common)
+            widenRetry = t
+        }
+    }
+
+    /// Settings or screens changed: start again from the full item.
+    private func resetFit() {
+        widenRetry?.invalidate()
+        widenRetry = nil
+        widenDelay = 300
+        trimLevel = 0
+    }
+
     private func aiGauges() -> [AIGauge] {
         let shown = AIProvider.allCases.filter { settings.menuBarAI.contains($0) && settings.aiProviders.contains($0) }
         return shown.map { p in
@@ -258,9 +365,9 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
         settings.showTopApp ? apps.leader[m] : nil
     }
 
-    /// Ring-only gauges move in 5% steps (what the eye can tell apart); with numbers, 1%.
+    /// Whole percent, matching what Activity Monitor and the panel show.
     private func quantized(_ v: Double) -> Int {
-        settings.gaugeNumbers ? Int(v.rounded()) : Int((v / 5).rounded()) * 5
+        min(100, max(0, Int(v.rounded())))
     }
 
     private var lastDataRebuild = Date.distantPast
@@ -412,6 +519,7 @@ final class MainStatusController: NSObject, NSPopoverDelegate, NSViewToolTipOwne
             placeholderSize = s
             button.image = NSImage(size: s)
         }
+        scheduleFitCheck()
     }
 
     private var lastAXUpdate = Date.distantPast

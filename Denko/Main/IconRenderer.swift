@@ -22,6 +22,10 @@ struct IconContent: Equatable {
     var character: CharacterKind = .frog
 
     var isEmpty: Bool { !showCharacter && cpu == nil && memory == nil && network == nil && ai.isEmpty }
+    /// Shown pieces, counting the character.
+    var pieceCount: Int {
+        (showCharacter ? 1 : 0) + (cpu == nil ? 0 : 1) + (memory == nil ? 0 : 1) + (network == nil ? 0 : 1) + ai.count
+    }
 }
 
 struct AIGauge: Equatable {
@@ -293,7 +297,7 @@ enum IconRenderer {
 
     private struct Piece {
         let kind: Kind
-        let width: CGFloat
+        var width: CGFloat
         var leading: CGFloat = 0
         var region: IconRegion?
     }
@@ -368,6 +372,11 @@ enum IconRenderer {
             if g.error { segs.append(Segment(text: "!", font: valueFont, color: palette.accent)) }
             if !segs.isEmpty {
                 var piece = textPiece(segs)
+                // Room for "100%" in every number, so the item keeps its width as usage changes.
+                let widest = segs.map { s in
+                    s.font == valueFont && s.text != "!" ? Segment(text: "100%", font: valueFont, color: s.color) : s
+                }
+                piece.width = max(piece.width, textPiece(widest).width)
                 piece.leading = 3   // numbers hug their ring
                 piece.region = region
                 pieces.append(piece)

@@ -4630,6 +4630,26 @@
         }
       }
     },
+    "AIの更新間隔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Update Interval"
+          }
+        }
+      }
+    },
+    "表示する項目" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Menu Bar"
+          }
+        }
+      }
+    },
     "更新間隔" : {
       "localizations" : {
         "en" : {

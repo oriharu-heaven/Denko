@@ -127,6 +127,25 @@ struct GeneralPane: View {
 struct MenuBarPane: View {
     @ObservedObject var settings: AppSettings
 
+    /// Gemini stays under 実験的 until it's turned on there.
+    private var menuBarProviders: [AIProvider] {
+        AIProvider.allCases.filter { $0 != .gemini || settings.experimentalGemini || settings.aiProviders.contains($0) }
+    }
+
+    /// Shown on the menu bar = usage is read and drawn; off only hides it from the menu bar.
+    private func aiBinding(_ p: AIProvider) -> Binding<Bool> {
+        Binding(
+            get: { settings.aiProviders.contains(p) && settings.menuBarAI.contains(p) },
+            set: { on in
+                if on {
+                    if !settings.aiProviders.contains(p) { settings.aiProviders.append(p) }
+                    if !settings.menuBarAI.contains(p) { settings.menuBarAI.append(p) }
+                } else {
+                    settings.menuBarAI.removeAll { $0 == p }
+                }
+            })
+    }
+
     var body: some View {
         Form {
             Section {
@@ -164,41 +183,32 @@ struct MenuBarPane: View {
                 }
             }
 
+            // Everything the item can show, in one list. Turning an AI on here also starts
+            // reading its usage, so there's no second switch to find elsewhere.
             Section {
                 Toggle("CPU", isOn: $settings.showCPUGauge)
                 Toggle(String(localized: "メモリ"), isOn: $settings.showMemoryGauge)
                 Toggle(String(localized: "通信"), isOn: $settings.showNetworkGauge)
-            } header: {
-                Text("Mac")
-            }
-
-            if !settings.aiProviders.isEmpty {
-            Section {
-                ForEach(settings.aiProviders) { p in
-                    Toggle(isOn: Binding(
-                        get: { settings.menuBarAI.contains(p) },
-                        set: { on in
-                            if on { if !settings.menuBarAI.contains(p) { settings.menuBarAI.append(p) } }
-                            else { settings.menuBarAI.removeAll { $0 == p } }
-                        })) {
+                ForEach(menuBarProviders) { p in
+                    Toggle(isOn: aiBinding(p)) {
                         HStack(spacing: 6) {
                             ProviderMarkView(provider: p, color: settings.accent.color).frame(width: 14, height: 14)
                             Text(p.name)
                         }
                     }
+                    .disabled(!p.isDetected && !settings.aiProviders.contains(p))
                 }
                 // Claude normally arrives with every Claude Code reply; this paces Codex's logs
                 // and, under 実験的, Claude's real-time requests.
                 if settings.aiProviders.contains(.codex) || settings.experimentalRealtimeClaude {
-                    Picker(String(localized: "更新間隔"), selection: Binding(
+                    Picker(String(localized: "AIの更新間隔"), selection: Binding(
                         get: { AppDelegate.shared.ai.claude.refreshMinutes },
                         set: { AppDelegate.shared.ai.claude.refreshMinutes = $0 })) {
                         ForEach([1, 5, 15], id: \.self) { Text(String(localized: "\($0)分")).tag($0) }
                     }
                 }
             } header: {
-                Text("AI")
-            }
+                Text("表示する項目")
             }
 
         }

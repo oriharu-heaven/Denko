@@ -254,18 +254,19 @@ enum ByteText {
         return f
     }()
 
-    /// Very short rate for the menu bar: "0K", "34K", "1.2M".
+    /// Very short rate for the menu bar, at most 4 characters: "0B", "640B", "3.4K", "56K", "1.2M", "1.1G".
+    /// Two significant digits so the text (and the menu bar image) changes less often.
     static func compactRate(_ bytesPerSec: Double) -> String {
-        // Two significant digits so the text (and the menu bar image) changes less often.
-        let k = bytesPerSec / 1000
-        if k < 1 { return "0K" }
-        if k < 10 { return "\(Int(k))K" }
-        if k < 1000 {
-            let step: Double = k < 100 ? 1 : 10
-            return "\(Int((k / step).rounded() * step))K"
+        var v = max(0, bytesPerSec)
+        for (i, unit) in ["B", "K", "M", "G"].enumerated() {
+            let last = i == 3
+            if v < 9.95 && i > 0 { return String(format: "%.1f", v) + unit }
+            let step: Double = v < 99.5 ? 1 : 10
+            let r = (v / step).rounded() * step
+            if r < 1000 || last { return "\(Int(r))\(unit)" }
+            v /= 1000
         }
-        let m = k / 1000
-        return m < 10 ? String(format: "%.1fM", m) : "\(Int(m.rounded()))M"
+        return "0B"
     }
 
     static func size(_ bytes: Int64) -> String {
