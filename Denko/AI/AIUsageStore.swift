@@ -44,7 +44,9 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
     var defaultLabels: (outer: String, inner: String) {
         switch self {
         case .claude, .codex: return (String(localized: "5時間枠"), String(localized: "週間"))
-        case .gemini: return (String(localized: "1日"), String(localized: "1日（ほかのモデル）"))
+        case .gemini:
+            if UserDefaults.standard.bool(forKey: "experimentalGeminiWeb") { return (String(localized: "5時間枠"), String(localized: "週間")) }
+            return (String(localized: "1日"), String(localized: "1日（ほかのモデル）"))
         }
     }
 
@@ -59,7 +61,9 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .claude: return String(localized: "Claude Code がステータスラインに知らせる使用量から取得。Claude Code を使うと更新されます")
         case .codex: return String(localized: "Codex CLI のローカル記録（~/.codex/sessions）から取得。Codex を使うと更新されます")
-        case .gemini: return String(localized: "Gemini CLI のログインで Google の利用枠を取得（実験的）")
+        case .gemini:
+            if UserDefaults.standard.bool(forKey: "experimentalGeminiWeb") { return String(localized: "gemini.google.com の使用状況ページから取得（実験的）") }
+            return String(localized: "Gemini CLI のログインで Google の利用枠を取得（実験的）")
         }
     }
 }
@@ -131,6 +135,12 @@ final class AIUsageStore: ObservableObject {
         claude.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.syncClaude() }
+            .store(in: &bag)
+        settings.$experimentalGeminiWeb
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in Task { await self?.refreshOthers() } }
             .store(in: &bag)
         settings.$aiProviders
             .removeDuplicates()
@@ -205,7 +215,10 @@ final class AIUsageStore: ObservableObject {
                 continue
             }
             do {
-                usage[p] = try await (p == .codex ? CodexUsage.fetch() : GeminiUsage.fetch())
+                switch p {
+                case .codex: usage[p] = try await CodexUsage.fetch()
+                default: usage[p] = try await settings.experimentalGeminiWeb ? GeminiWebUsage.fetch() : GeminiUsage.fetch()
+                }
                 errors[p] = nil
             } catch {
                 errors[p] = error.localizedDescription

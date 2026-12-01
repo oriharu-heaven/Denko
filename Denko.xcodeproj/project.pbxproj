@@ -20,6 +20,7 @@
 		2E3134EE3CA4E32DFFA5370E /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578CE4BDD4666B31D9C875B1 /* Onboarding.swift */; };
 		3063EF888D6E4DAD52B9555B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9868812F1A2229DDCA888AB0 /* SettingsView.swift */; };
 		35C8C8D882C51F251F68FD9E /* TickerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B852D1D274825CD50A1FF66F /* TickerPanel.swift */; };
+		36C4F2BCF7657BE762860270 /* GeminiWebUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D26210A058495E5DC5A6F1A /* GeminiWebUsage.swift */; };
 		3DBD3B851613112EED5E21E4 /* StorageSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B94A8F070CAD835F098D4133 /* StorageSection.swift */; };
 		4C2147A00F38A6D778570870 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C4C02A0F16E89660131D1C8 /* main.swift */; };
 		4C250B5025FA85BDFA1D39FC /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7D8B26615C09DACB309F15C /* SleepPreventer.swift */; };
@@ -105,6 +106,7 @@
 		8C4C02A0F16E89660131D1C8 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		979FB85E3740E876D1AA3018 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 		9868812F1A2229DDCA888AB0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		9D26210A058495E5DC5A6F1A /* GeminiWebUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiWebUsage.swift; sourceTree = "<group>"; };
 		9EB09F95404AD5E8DCD0E667 /* MenuBarHider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarHider.swift; sourceTree = "<group>"; };
 		A6CC968D753BE3E3C6ABCCB7 /* SystemSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSection.swift; sourceTree = "<group>"; };
 		AABE37B17323C93E9982D4DE /* GeminiUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiUsage.swift; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				8606697AEA7116CA30AA8E12 /* AISection.swift */,
 				7B0DBBD21A0E132B6F186735 /* AIUsageStore.swift */,
 				AABE37B17323C93E9982D4DE /* GeminiUsage.swift */,
+				9D26210A058495E5DC5A6F1A /* GeminiWebUsage.swift */,
 				7A15D6B2A19A6BCC75034782 /* ProviderMark.swift */,
 			);
 			path = AI;
@@ -416,6 +419,7 @@
 				1B897EAA8FA42666416A3876 /* FocusFilter.swift in Sources */,
 				5BB4324F4B4DEDFA8A75995E /* FullBarAnnouncer.swift in Sources */,
 				E3B48AB745645353B23FCBE0 /* GeminiUsage.swift in Sources */,
+				36C4F2BCF7657BE762860270 /* GeminiWebUsage.swift in Sources */,
 				60CD4E19FDF37FF26660BE3D /* IconRenderer.swift in Sources */,
 				BA7341F5463A31C2FCE05C97 /* InfoHubPane.swift in Sources */,
 				DE56C671860D327458B2F6F2 /* InfoStore.swift in Sources */,

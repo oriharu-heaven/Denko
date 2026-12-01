@@ -127,6 +127,9 @@ final class AppSettings: ObservableObject {
     @Published var experimentalClaudeSessionKey: Bool { didSet { d.set(experimentalClaudeSessionKey, forKey: "experimentalClaudeSessionKey") } }
     /// Gemini's quota through the Gemini CLI's login (Google's internal API).
     @Published var experimentalGemini: Bool { didSet { d.set(experimentalGemini, forKey: "experimentalGemini") } }
+    /// Gemini's usage from the gemini.google.com usage page (signed in once in a Denko window)
+    /// instead of the Gemini CLI's quota.
+    @Published var experimentalGeminiWeb: Bool { didSet { d.set(experimentalGeminiWeb, forKey: "experimentalGeminiWeb") } }
     /// The user has agreed to the 実験的 notice once.
     @Published var experimentalAccepted: Bool { didSet { d.set(experimentalAccepted, forKey: "experimentalAccepted") } }
     @Published var announceTrains: Bool { didSet { d.set(announceTrains, forKey: "announceTrains") } }
@@ -315,6 +318,7 @@ final class AppSettings: ObservableObject {
         experimentalNHKFlash = bool("experimentalNHKFlash", false)
         experimentalRealtimeClaude = bool("experimentalRealtimeClaude", false)
         experimentalGemini = bool("experimentalGemini", false)
+        experimentalGeminiWeb = bool("experimentalGeminiWeb", false)
         experimentalClaudeSessionKey = bool("experimentalClaudeSessionKey", false)
         experimentalAccepted = bool("experimentalAccepted", false)
         announceTrains = bool("announceTrains", true)

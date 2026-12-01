@@ -6,6 +6,7 @@ import SwiftUI
 struct ExperimentalPane: View {
     @ObservedObject var settings: AppSettings
     @State private var hasSessionKey = Keychain.exists(account: ClaudeUsageAPI.sessionKeyAccount)
+    @State private var geminiSignedIn = GeminiWeb.isSignedIn
 
     var body: some View {
         Form {
@@ -45,6 +46,33 @@ struct ExperimentalPane: View {
                 Toggle(String(localized: "使用量を表示"), isOn: gated($settings.experimentalGemini) {
                     add(.gemini)
                 })
+                if settings.experimentalGemini {
+                    Picker(String(localized: "ログイン"), selection: $settings.experimentalGeminiWeb) {
+                        Text("Gemini CLI").tag(false)
+                        Text("gemini.google.com").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    if settings.experimentalGeminiWeb {
+                        LabeledContent("gemini.google.com") {
+                            if geminiSignedIn {
+                                HStack {
+                                    Text(String(localized: "ログイン済み")).foregroundStyle(.secondary)
+                                    Button(String(localized: "ログアウト")) {
+                                        geminiSignedIn = false
+                                        Task { await GeminiWeb.signOut() }
+                                    }
+                                }
+                            } else {
+                                Button(String(localized: "ログイン…")) {
+                                    GeminiWebLogin.shared.start {
+                                        geminiSignedIn = true
+                                        Task { await AppDelegate.shared.ai.refresh() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Section(String(localized: "運行情報")) {
                 Toggle(String(localized: "JR・東京メトロ・私鉄"), isOn: gated($settings.experimentalTrainPages) {
